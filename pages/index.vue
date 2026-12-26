@@ -56,15 +56,25 @@ function idle() {
   })
 }
 
+/** Espera no máximo `ms`: rede lenta não pode prender a abertura. */
+const within = (ms: number, promise: Promise<unknown>) =>
+  Promise.race([
+    promise.catch(() => {}),
+    new Promise((resolve) => setTimeout(resolve, ms)),
+  ])
+
 /**
- * Card -> página, em um movimento só: a moldura cresce até virar o fundo,
- * a foto sobe até a borda e o nome desce para cima dos links.
+ * Símbolo -> card -> página, em um movimento só: o "/>" se desenha no centro,
+ * o card se abre a partir dele, a moldura cresce até virar o fundo, a foto sobe
+ * até a borda e o nome desce para cima dos links.
  */
 function playIntro(root: HTMLElement) {
   const select = gsap.utils.selector(page.value)
   const [frame] = select("[data-frame]")
   const [photo] = select("[data-photo]")
   const [title] = select("h1")
+  const [mark] = select("[data-mark]")
+  const strokes = select("[data-mark] path")
 
   // Primeiro o card (o CSS de .intro), depois a página pronta.
   const cardFrame = boxOf(frame!)
@@ -86,21 +96,51 @@ function playIntro(root: HTMLElement) {
   gsap.set(frame!, { ...cardFrame, right: "auto", bottom: "auto", borderRadius: 24, backgroundColor: "#5f935d", "--shade": 0 })
   gsap.set(photo!, { ...cardPhoto, borderRadius: 16, "--fade": "100%" })
   gsap.set(title!, { ...cardTitle, color: "#1c1c1c" })
+
+  // O símbolo começa grande, no centro do card, e depois vai para o lado do nome.
+  const markBox = boxOf(mark!)
+  const markStart = {
+    scale: 76 / markBox.width,
+    x: (cardFrame.left + cardFrame.width / 2 - (markBox.left + markBox.width / 2)) / cardTitle.scale,
+    y: (cardFrame.top + cardFrame.height / 2 - (markBox.top + markBox.height / 2)) / cardTitle.scale,
+  }
+  gsap.set(mark!, { ...markStart, color: "#f8f8f8" })
+  // A ponta redonda do traço apareceria como um ponto antes da hora.
+  gsap.set([strokes, select("[data-tip]")], { opacity: 0 })
+
   // Tocar na tela acelera a abertura; não pode abrir um link ainda invisível.
   gsap.set(select("nav"), { pointerEvents: "none" })
 
+  let photoReady = false
+  const image = select<HTMLImageElement>("[data-zoom]")[0]!
+  within(3000, image.decode()).then(() => {
+    photoReady = true
+    intro?.play()
+  })
+
   intro = gsap
     .timeline({ defaults: { ease: "expo.out" }, onComplete: removeHurry })
-    // 1. O card se apresenta
-    .from(select("[data-zoom]"), { scale: 1.35, duration: 1.7 }, 0)
-    .from(select("[data-letter]"), { yPercent: 115, duration: 0.8, stagger: 0.025 }, 0.05)
-    .from(
-      select("[data-mark]"),
-      { scale: 0, rotation: -180, transformOrigin: "50% 50%", duration: 0.9, ease: "back.out(2.2)" },
-      0.4
+    // 0. O símbolo se desenha enquanto a foto carrega
+    .set(strokes, { opacity: 1, stagger: 0.22 }, 0.1)
+    .from(strokes, { drawSVG: "0%", duration: 0.5, ease: "power2.inOut", stagger: 0.22 }, 0.1)
+    .call(() => void (photoReady || intro?.pause()), undefined, 0.95)
+    // 1. O card se abre a partir dele
+    .addLabel("card", 1)
+    .from(frame!, { scale: 0, rotation: -10, duration: 0.95, ease: "back.out(1.25)" }, "card")
+    .fromTo(
+      photo!,
+      { clipPath: "inset(50% 50% 50% 50% round 16px)" },
+      { clipPath: "inset(0% 0% 0% 0% round 16px)", duration: 0.95 },
+      "card+=0.18"
     )
+    .from(select("[data-zoom]"), { scale: 1.5, duration: 1.7 }, "card+=0.18")
+    .to(mark!, { x: 0, y: 0, scale: 1, duration: 0.9, ease: "expo.inOut" }, "card")
+    .to(mark!, { color: "#1c1c1c", duration: 0.25, ease: "none" }, "card+=0.4")
+    .from(select("[data-letter]"), { yPercent: 115, duration: 0.8, stagger: 0.025 }, "card+=0.5")
+    .set(mark!, { clearProps: "color" }, "card+=1.6")
+    .set(photo!, { clearProps: "clipPath" }, "card+=1.6")
     // 2. O card vira a página
-    .addLabel("open", 1.35)
+    .addLabel("open", "card+=1.75")
     .to(
       frame!,
       { ...pageFrame, borderRadius: 0, backgroundColor: "#4c764a", "--shade": 0.42, duration: 1.05, ease: "expo.inOut" },
@@ -142,24 +182,25 @@ function playIntro(root: HTMLElement) {
     // Devolve o layout ao CSS e segue em movimento.
     .set([page.value, frame!, photo!, title!], { clearProps: "all" })
     .call(() => context?.add(idle))
-
-  // A ponta redonda do traço apareceria como um ponto antes da hora.
-  gsap.set(select("[data-tip]"), { opacity: 0 })
 }
 
 function removeHurry() {
   window.removeEventListener("pointerdown", hurry)
 }
 
-onMounted(() => {
+onMounted(async () => {
   const root = document.documentElement
   if (prefersReducedMotion()) return
-  context = gsap.context(() => {
-    // A classe vem do script em app.vue; sem ela a página já está visível.
-    if (!root.classList.contains("intro")) return idle()
-    playIntro(root)
-    window.addEventListener("pointerdown", hurry)
-  }, page.value!)
+  context = gsap.context(() => {}, page.value!)
+  // A classe vem do script em app.vue; sem ela a página já está visível.
+  if (!root.classList.contains("intro")) return context.add(idle)
+
+  clearTimeout((window as { __introFallback?: number }).__introFallback)
+  // As posições dependem da largura do nome, então a fonte vem primeiro.
+  await within(1500, document.fonts.load('600 40px "Inter Variable"'))
+  if (!page.value) return
+  context.add(() => playIntro(root))
+  window.addEventListener("pointerdown", hurry)
 })
 
 onBeforeUnmount(() => {
@@ -194,7 +235,8 @@ onBeforeUnmount(() => {
           <span v-for="(letter, i) in name" :key="i" data-letter>{{ letter }}</span>
         </span>
         <svg data-mark viewBox="12 14.5 26 21" aria-hidden="true">
-          <path d="M14 33 21 17M28 18l8 7-8 7" />
+          <path d="M14 33 21 17" />
+          <path d="M28 18l8 7-8 7" />
         </svg>
       </h1>
 
@@ -356,7 +398,7 @@ ul {
   }
 }
 
-/* O card da abertura, visível já na primeira pintura (ver app.vue). */
+/* Medidas do card; tudo fica oculto até o GSAP assumir (ver app.vue). */
 :global(.intro .page) {
   --card-width: min(74vw, 300px);
   --card-top: calc(var(--card-center, 50svh) - var(--card-width) * 0.625);
@@ -365,7 +407,9 @@ ul {
 }
 
 :global(.intro .content),
-:global(.intro .arrow) {
+:global(.intro .arrow),
+:global(.intro .frame),
+:global(.intro .photo) {
   visibility: hidden;
 }
 
