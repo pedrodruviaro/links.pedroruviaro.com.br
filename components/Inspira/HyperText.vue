@@ -12,7 +12,7 @@
         class="inline-block font-mono"
         :initial="{ opacity: 0, y: -10 }"
         :animate="{ opacity: 1, y: 0 }"
-        :delay="i * (duration / (text.length * 10))"
+        :transition="{ delay: i * (duration / (text.length * 10)) }"
       >
         {{ letter.toUpperCase() }}
       </Motion>

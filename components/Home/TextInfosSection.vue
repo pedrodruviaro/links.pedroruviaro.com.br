@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { PinIcon } from "lucide-vue-next"
+import { PinIcon } from "@lucide/vue"
 </script>
 
 <template>

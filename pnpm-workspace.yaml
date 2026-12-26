@@ -1,0 +1,4 @@
+minimumReleaseAgeExclude:
+  - reka-ui@2.13.1
+allowBuilds:
+  esbuild: true
