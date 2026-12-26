@@ -10,7 +10,6 @@ export default defineNuxtConfig({
   },
   modules: [
     "shadcn-nuxt",
-    "motion-v/nuxt",
     "@nuxtjs/color-mode",
     "@nuxtjs/robots",
   ],
@@ -20,8 +19,8 @@ export default defineNuxtConfig({
   },
   colorMode: {
     classSuffix: "",
-    preference: "dark",
-    fallback: "dark",
+    preference: "light",
+    fallback: "light",
     storageKey: "links.pedroruviaro.com.br",
   },
 })

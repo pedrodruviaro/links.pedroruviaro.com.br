@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@import "@fontsource-variable/inter";
 @plugin "tailwindcss-animate";
 
 @custom-variant dark (&:is(.dark *));
@@ -31,6 +32,16 @@
   --radius-lg: var(--radius);
   --radius-md: calc(var(--radius) - 2px);
   --radius-sm: calc(var(--radius) - 4px);
+}
+
+/* Paleta de pedroruviaro.com.br */
+@theme static {
+  --color-paper: #f8f8f8;
+  --color-ink: #1c1c1c;
+  --color-moss: #5f935d;
+  --color-moss-deep: #4c764a;
+  --color-leaf: #a5d3a2;
+  --font-sans: "Inter Variable", ui-sans-serif, system-ui, sans-serif;
 }
 
 @utility container {
@@ -109,6 +120,6 @@
     @apply border-border;
   }
   body {
-    @apply bg-background text-foreground;
+    @apply bg-ink text-paper font-sans antialiased;
   }
 }
