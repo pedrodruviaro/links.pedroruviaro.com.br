@@ -4,6 +4,11 @@ import tailwindcss from "@tailwindcss/vite"
 export default defineNuxtConfig({
   compatibilityDate: "2024-11-01",
   devtools: { enabled: true },
+  app: {
+    head: {
+      link: [{ rel: "icon", href: "https://pedroruviaro.com.br/favicon.ico" }],
+    },
+  },
   css: ["~~/assets/css/tailwind.css"],
   vite: {
     plugins: [tailwindcss()],
